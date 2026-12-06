@@ -23,15 +23,22 @@ drop policy if exists "anyone can insert" on scores;
 create policy "anyone can read" on scores for select using (true);
 -- KEINE insert/update/delete-Policy für anon: schreiben geht nur über die Funktionen unten.
 
--- Aufräumen: alte Fake-Einträge
-delete from scores where score > 50000 or name in ('HACKERMAN', 'MEISTER', 'TEST');
+-- Altlasten früherer Versionen dieses Skripts entfernen. Geschrieben wird nur noch über submit_score (prüft alles selbst);
+-- die alten Tabellenregeln (z.B. score <= 40000) würden dagegen legitime Läufe über 40.000 Punkte stillschweigend ablehnen.
+alter table scores drop constraint if exists scores_score_check;
+alter table scores drop constraint if exists scores_name_check;
+alter table scores drop constraint if exists scores_time_check;
+drop trigger if exists scores_rate_limit on scores;
+drop function if exists scores_rate_limit();
+-- Unmögliche Einträge löschen (legitimes Maximum ≈ 46.750). Einzelne Fakes bei Bedarf von Hand: delete from scores where name = '...';
+delete from scores where score > 50000;
 
--- Ticket beim Spielstart. Rate-Limit: max. 20 neue Spiele pro Minute insgesamt.
+-- Ticket beim Spielstart. Rate-Limit: max. 60 neue Spiele pro Minute insgesamt (bremst Massen-Tickets, blockiert aber kein Büro).
 create or replace function start_game() returns uuid
 language plpgsql security definer set search_path = public as $$
 declare sid uuid;
 begin
-  if (select count(*) from game_sessions where started_at > now() - interval '1 minute') >= 20 then
+  if (select count(*) from game_sessions where started_at > now() - interval '1 minute') >= 60 then
     raise exception 'rate limit';
   end if;
   delete from game_sessions where started_at < now() - interval '2 hours';
@@ -54,8 +61,9 @@ begin
   if p_name !~ '^[A-ZÄÖÜ0-9 _.\-]{1,12}$' then raise exception 'bad name'; end if;
   if coffee < 0 or coffee > 109 or enemies < 0 or enemies > 91 or choc < 0 or choc > 6
      or boss_hits < 0 or boss_hits > 5 or levels < 0 or levels > 3 then raise exception 'implausible counts'; end if;
-  -- Mindestzeit: Level 1 mindestens ~45 s, alle drei ~135 s (Laufweg / Geschwindigkeit)
-  min_time := case when p_win then 135 when levels >= 2 then 90 when levels >= 1 then 45 else 0 end;
+  -- Mindestzeit (Physik-Suche, perfekter Lauf ohne ssj: L1 48 s, L2 40 s, L3 40 s; mit ssj ca. 10 s weniger je Level; Boss >= 7 s):
+  -- Schwellen bewusst darunter, damit auch Speedruns mit Geheimcode nicht abgelehnt werden.
+  min_time := case when p_win then 90 when levels >= 2 then 55 when levels >= 1 then 30 else 0 end;
   if p_time < min_time then raise exception 'too fast'; end if;
   if p_win and (levels < 3 or boss_hits < 5) then raise exception 'win without finishing'; end if;
   total := coffee * 100 + enemies * 200 + choc * 500 + boss_hits * 1000

@@ -47,7 +47,7 @@ const STR = {
     attic: ['Das VLAN ist weg!', 'Warum blinkt der Switch rot?', 'Wer hat das Kabel gezogen?', 'Der Server ist heiß!', 'Ping geht nicht!', 'Port 24 ist tot!', 'Backup läuft seit 3 Tagen!', 'Ich hab nur kurz neu gestartet…', 'Der Core ist down!', 'Wo ist Patchkabel Nr. 47?', 'DHCP vergibt nichts mehr!', 'Ist das hier Produktion?', 'Die USV piept!', 'Das ist nicht mein Rack!', 'Firmware-Update hängt bei 99%!'],
     office: ['Rechner geht nicht an!', 'Monitor geht nicht an!', 'Acrobat geht nicht!', 'Scanner geht nicht!', 'Drucker geht nicht!', 'Maus geht nicht!', 'Headset funktioniert nicht!', 'Passwort vergessen!', 'Kannst du mal kurz schauen?', 'Das ging gestern noch!', 'Ich hab nichts gemacht!', 'Excel ist eingefroren!', 'Samfex-Auftrag ist da!', 'Die Telefone funktionieren nicht!', 'Akku tauschen, bitte!', 'Hangouts hört mich nicht!'],
     phone: ['Chef: Wo bist du schon wieder?', 'Chef: Paket muss abgeholt werden!', 'Chef: Samfex-Auftrag!', 'Chef: Der Beamer in Raum 3 geht nicht!', 'Chef: Bring mal Kaffee mit!', 'Chef: Warum antwortest du nicht auf Hangouts?', 'Chef: Akku vom Handscanner tauschen!', 'Chef: Drucker im 2. Stock, sofort!', 'Chef: Wo ist das Netzwerkkabel hin?', 'Chef: Ticket 4711 ist noch offen!'],
-    practice: 'ÜBUNG – ohne Wertung', confuseHud: 'V = VERWIRREN', confused: '???', time: 'ZEIT', timeBonus: 'ZEITBONUS', best: 'BESTENLISTE', enterName: 'Name eingeben!',
+    practice: 'ÜBUNG – ohne Wertung', noRank: 'Dieser Lauf zählt nicht für die Bestenliste.', saving: 'Speichere…', saved: 'In der Bestenliste gespeichert', savedLocal: 'Nur auf diesem Gerät gespeichert (Server nicht erreichbar)', rejected: 'Der Server hat den Eintrag abgelehnt', escAgain: 'ESC nochmal = Neustart', confuseHud: 'V = VERWIRREN', confused: '???', time: 'ZEIT', timeBonus: 'ZEITBONUS', best: 'BESTENLISTE', enterName: 'Name eingeben!',
     azubiHurt: ['Ich bin nur Azubi!', 'Nicht mein Ticket!', 'Das ist Second Level!', 'Ich hab Mittagspause!', 'Frag den Helpdesk!', 'Autsch, Ticket-Flut!'],
   },
   en: {
@@ -64,12 +64,17 @@ const STR = {
     attic: ['The VLAN is gone!', 'Why is the switch blinking red?', 'Who pulled the cable?', 'The server is hot!', 'Ping is dead!', 'Port 24 is dead!', 'Backup running for 3 days!', 'I only rebooted it…', 'The core is down!', 'Where is patch cable no. 47?', 'The UPS is beeping!', 'Firmware update stuck at 99%!'],
     office: ['PC won\'t turn on!', 'Monitor won\'t turn on!', 'Acrobat won\'t open!', 'Scanner is dead!', 'Printer won\'t print!', 'Mouse is dead!', 'Headset doesn\'t work!', 'Forgot my password!', 'Can you take a quick look?', 'It worked yesterday!', 'I didn\'t do anything!', 'Excel froze!'],
     phone: ['Boss: Where are you again?', 'Boss: Parcel needs picking up!', 'Boss: Samfex order!', 'Boss: Projector in room 3 is dead!', 'Boss: Bring coffee!', 'Boss: Why no answer on Hangouts?', 'Boss: Ticket 4711 still open!'],
-    practice: 'PRACTICE – no ranking', confuseHud: 'V = CONFUSE', confused: '???', time: 'TIME', timeBonus: 'TIME BONUS', best: 'HIGH SCORES', enterName: 'Enter your name!',
+    practice: 'PRACTICE – no ranking', noRank: 'This run does not count for the high scores.', saving: 'Saving…', saved: 'Saved to the high scores', savedLocal: 'Saved on this device only (server unreachable)', rejected: 'The server rejected the entry', escAgain: 'Press ESC again = restart', confuseHud: 'V = CONFUSE', confused: '???', time: 'TIME', timeBonus: 'TIME BONUS', best: 'HIGH SCORES', enterName: 'Enter your name!',
     azubiHurt: ['I\'m just a trainee!', 'Not my ticket!', 'That\'s second level!', 'I\'m on lunch break!', 'Ask the helpdesk!'],
   },
 };
-let lang = new URLSearchParams(location.search).get('lang') || localStorage.getItem('lang') || 'de';
-if (!STR[lang]) lang = 'de';
+// localStorage kann blockiert sein (Privatmodus, Firmenprofile): dann läuft das Spiel ohne Speichern weiter
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+const wantLang = new URLSearchParams(location.search).get('lang') || store.get('lang');
+let lang = Object.prototype.hasOwnProperty.call(STR, wantLang) ? wantLang : 'de'; // "constructor" & Co. sind keine Sprachen
 const T = () => STR[lang];
 
 // ───────────────────────── Sprites ─────────────────────────
@@ -126,7 +131,7 @@ const PLACE_LOBBY = [
   ['-',14,6,4],['o',15,5],['o',16,5],
   ['-',44,6,5],['o',45,5],['e',46,5],['o',48,5],
   ['-',62,6,4],['o',63,5],['o',64,5],
-  ['K',98],['-',100,5,5],['o',101,4],['e',102,4],['o',104,4],
+  ['-',100,5,5],['o',101,4],['e',102,4],['o',104,4],
   ['-',120,4,3],['o',121,3],
   ['-',140,6,4],['e',142,5],['o',141,5],
   // zweite Hälfte
@@ -145,8 +150,8 @@ const PLACE_LOBBY = [
   ['-',290,6,6],['e',292,5],['o',291,5],['o',294,5],['-',298,3,4],['o',299,2],['o',300,2],['o',301,2],
   ['e',305],['e',310],['e',315],
   ['K',320],['K',320,8],['K',321],
-  // Gäste (Statisten, laufen nur herum)
-  ['g',6],['g',36],['g',66],['g',94],['g',128],['g',158],['g',186],['g',218],['g',246],['g',284],['g',312],
+  // Gäste (Statisten, stehen nur herum)
+  ['g',6],['g',38],['g',66],['g',94],['g',128],['g',158],['g',186],['g',218],['g',246],['g',284],['g',312],
 ];
 // Level 2: Großraumbüro. D Schreibtisch, P Drucker, A Aktenschrank, '-' Regalbrett. Kein Boss, Ziel = Tür IT-Lager.
 const PLACE_OFFICE = [
@@ -271,8 +276,8 @@ const overlap = (a, b) => a.x + a.ox < b.x + b.ox + b.w && a.x + a.ox + a.w > b.
 
 // ───────────────────────── Sound (WebAudio-Bleeps) ─────────────────────────
 let AC;
-let muted = localStorage.getItem('superazubi_mute') === '1';
-function toggleMute() { muted = !muted; localStorage.setItem('superazubi_mute', muted ? '1' : '0'); }
+let muted = store.get('superazubi_mute') === '1';
+function toggleMute() { muted = !muted; store.set('superazubi_mute', muted ? '1' : '0'); }
 function beep(f, dur, type = 'square', vol = 0.08, slide = 0) {
   if (!AC || muted) return;
   const o = AC.createOscillator(), g = AC.createGain();
@@ -356,13 +361,16 @@ const SFX = {
 const keys = {};
 let jumpPressed = false, startPressed = false;
 function down(k) {
-  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch { AC = null; } } // ohne WebAudio läuft das Spiel stumm weiter
+  else if (AC.state === 'suspended') AC.resume();
   if (!keys[k]) { if (k === 'jump') jumpPressed = true; if (k === 'jump' || k === 'tap') startPressed = true; }
   keys[k] = true;
 }
-const KEYMAP = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'jump', w: 'jump', ' ': 'jump', Enter: 'jump' };
+// e.code (physische Taste) zuerst: unabhängig von Shift/Caps Lock/Layout; e.key als Rückfall
+const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', a: 'left', ArrowRight: 'right', KeyD: 'right', d: 'right', ArrowUp: 'jump', KeyW: 'jump', w: 'jump', Space: 'jump', ' ': 'jump', Enter: 'jump', NumpadEnter: 'jump' };
+const mapKey = e => KEYMAP[e.code] || KEYMAP[(e.key || '').length === 1 ? e.key.toLowerCase() : e.key];
 addEventListener('keydown', e => {
-  const k = KEYMAP[e.key]; if (k) { e.preventDefault(); down(k); }
+  const k = mapKey(e); if (k) { e.preventDefault(); down(k); }
   if (e.key === 'v' || e.key === 'V' || e.code === 'KeyV') confuse();
   if (!e.repeat && /^[a-z]$/i.test(e.key)) { // versteckte Tastenfolge
     codeBuf = (codeBuf + e.key.toLowerCase()).slice(-3);
@@ -374,17 +382,23 @@ addEventListener('keydown', e => {
     if (kTaps.length >= 5) { kTaps = []; chargeBeam(); }
   }
   if (e.key === 'm' || e.key === 'M' || e.code === 'KeyM') toggleMute();
-  if (e.key === 'Escape') resetState(); // ESC = zurück zum Titel
+  if (e.key === 'Escape') { // mitten im Spiel erst beim zweiten Druck (ESC verlässt auch den Vollbildmodus)
+    if (state.mode === 'play' && !(state.escT > 0)) state.escT = 150; else resetState();
+  }
   if ((e.key === 'l' || e.key === 'L') && !e.repeat) { lHeld = true; lUsed = false; }
   if (lHeld && state.mode === 'title' && /^[1-3]$/.test(e.key)) {
     lUsed = true; state.score = 0; state.lives = 3; state.practice = +e.key > 1; startLevel(+e.key - 1); if (!state.practice) startSession();
   }
 });
 addEventListener('keyup', e => {
-  const k = KEYMAP[e.key]; if (k) keys[k] = false;
-  if ((e.key === 'l' || e.key === 'L') && lHeld) { lHeld = false; if (!lUsed && state.mode === 'title') { lang = lang === 'de' ? 'en' : 'de'; localStorage.setItem('lang', lang); } }
+  const k = mapKey(e); if (k) keys[k] = false;
+  if ((e.key === 'l' || e.key === 'L') && lHeld) { lHeld = false; if (!lUsed && state.mode === 'title') { lang = lang === 'de' ? 'en' : 'de'; store.set('lang', lang); } }
 });
 let lHeld = false, lUsed = false;
+// Fokusverlust (Alt-Tab, Dialog): gehaltene Tasten sonst "hängen" und der Azubi läuft allein weiter
+const releaseAll = () => { for (const k in keys) keys[k] = false; jumpPressed = false; lHeld = false; kTaps = []; codeBuf = ''; };
+addEventListener('blur', releaseAll);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); else if (AC && AC.state === 'suspended') AC.resume(); });
 for (const [id, k] of [['tl', 'left'], ['tr', 'right'], ['tj', 'jump']]) {
   const el = document.getElementById(id);
   el.addEventListener('touchstart', e => { e.preventDefault(); down(k); }, { passive: false });
@@ -399,6 +413,7 @@ document.addEventListener('touchmove', e => { if (nameForm.hidden) e.preventDefa
 document.addEventListener('dblclick', e => e.preventDefault());
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 document.getElementById('tv').addEventListener('touchstart', e => { e.preventDefault(); down('tap'); confuse(); }, { passive: false });
+for (const ev of ['touchend', 'touchcancel']) document.getElementById('tv').addEventListener(ev, e => { e.preventDefault(); keys.tap = false; }, { passive: false });
 cv.addEventListener('touchstart', e => { e.preventDefault(); down('tap'); }, { passive: false });
 cv.addEventListener('touchend', e => { e.preventDefault(); keys.tap = false; }, { passive: false });
 cv.addEventListener('mousedown', () => down('tap'));
@@ -412,10 +427,11 @@ function hurtPlayer() {
   if (state.lives <= 0) die();
 }
 let kTaps = [], codeBuf = '';
+function markCheat() { state.practice = true; state.cheated = true; } // Geheimcodes: der Lauf zählt nicht mehr für die Bestenliste
 // Versteckt: "ssj" = 15 s verwandelt. Schneller, höherer Sprung, goldene Aura; Gegner bei Berührung erledigt.
 function goSuper() {
   if (state.mode !== 'play' || player.superT > 0 || player.superUsed) return; // nur einmal je Level
-  player.superT = 900 + 144; player.powerT = 144; player.superUsed = true; state.shake = 14; // 2,4 s Schrei + 15 s verwandelt
+  player.superT = 900 + 144; player.powerT = 144; player.superUsed = true; state.shake = 14; markCheat(); // 2,4 s Schrei + 15 s verwandelt
   shout(2.4); // Kampfschrei
   [160, 220, 300, 400].forEach((f, i) => setTimeout(() => beep(f, 0.5, 'sawtooth', 0.05, 150), i * 110));
   for (let i = 0; i < 40; i++) particles.push({ x: player.x + 7, y: player.y + 20, vx: (Math.random() - .5) * 5, vy: -Math.random() * 5, t: 30 + Math.random() * 25, col: Math.random() < .6 ? '#f8e060' : '#fff' });
@@ -423,7 +439,7 @@ function goSuper() {
 // Versteckt: fünfmal K = Energiestrahl. Lädt kurz auf, feuert in Blickrichtung, räumt alles auf seiner Bahn ab.
 function chargeBeam() {
   if (state.mode !== 'play' || player.beamT || player.beamCd > 0) return;
-  player.beamT = 1; player.beamCd = 600; state.shake = 4;
+  player.beamT = 1; player.beamCd = 600; state.shake = 4; markCheat();
   [110, 140, 175, 220].forEach((f, i) => setTimeout(() => beep(f, 0.5, 'sine', 0.05, 40), i * 180));
 }
 function fireBeam() {
@@ -452,7 +468,7 @@ function confuse() {
   boss.confused = 300; boss.bubble = T().confused; boss.bubbleT = 300; state.confuseCd = 900;
   [500, 400, 300].forEach((f, i) => setTimeout(() => beep(f, 0.15, 'triangle', 0.06), i * 100));
 }
-function die() { state.mode = 'dead'; state.t = 0; startPressed = false; SFX.die(); if (state.score > 0) askName(); }
+function die() { if (state.mode === 'dead') return; state.mode = 'dead'; state.t = 0; startPressed = false; SFX.die(); if (state.score > 0) askName(); }
 // ───────────────────────── Bestenliste (localStorage, pro Browser) ─────────────────────────
 // ponytail: lokal gespeichert; für eine geteilte Liste über alle Spieler braucht es ein Backend.
 const HS_KEY = 'superazubi_hs';
@@ -465,35 +481,48 @@ async function refreshHS() {
   if (!SUPABASE.url) return;
   try {
     const r = await fetch(`${SUPABASE.url}/rest/v1/scores?select=name,score,time,win&order=score.desc,time.asc&limit=10`, { headers: sbHeaders() });
-    if (r.ok) hsCache = await r.json();
+    if (!r.ok) return;
+    const j = await r.json(); // kein Array (z.B. Captive-Portal im Hotel-WLAN): lokale Liste behalten
+    if (Array.isArray(j)) hsCache = j.filter(h => h && typeof h.name === 'string' && Number.isFinite(+h.score) && Number.isFinite(+h.time));
   } catch {}
 }
 // Server-Ticket beim Start; am Ende nur Zählwerte melden – die DB rechnet die Punkte selbst (siehe supabase.sql).
+// Wiederholung nur in den ersten Sekunden: die Server-Zeit zählt ab Ticket-Erstellung (Toleranz 5 s).
 async function startSession() {
-  state.session = null; if (!SUPABASE.url) return;
-  try { const r = await fetch(`${SUPABASE.url}/rest/v1/rpc/start_game`, { method: 'POST', headers: sbHeaders(), body: '{}' }); if (r.ok) state.session = await r.json(); } catch {}
-}
-async function saveHSRemote(entry) {
-  if (!SUPABASE.url) return;
-  if (state.session) { // regulärer Weg: Server rechnet die Punkte selbst
-    const c = state.cnt, body = { session: state.session, p_name: entry.name, coffee: c.coffee, enemies: c.enemies, choc: c.choc, boss_hits: c.boss, levels: c.levels, p_time: entry.time, p_win: entry.win };
-    try { const r = await fetch(`${SUPABASE.url}/rest/v1/rpc/submit_score`, { method: 'POST', headers: sbHeaders(), body: JSON.stringify(body) }); if (r.ok) return; } catch {}
+  const st = state; st.session = null; if (!SUPABASE.url) return;
+  for (const wait of [0, 1500, 1500]) {
+    if (wait) await new Promise(r => setTimeout(r, wait));
+    if (state !== st) return; // Spiel wurde inzwischen zurückgesetzt
+    try { const r = await fetch(`${SUPABASE.url}/rest/v1/rpc/start_game`, { method: 'POST', headers: sbHeaders(), body: '{}' }); if (r.ok) { st.session = await r.json(); return; } } catch {}
   }
-  // ponytail: Fallback, solange die Server-Funktionen aus supabase.sql fehlen – sonst ginge der Eintrag verloren
-  try { await fetch(`${SUPABASE.url}/rest/v1/scores`, { method: 'POST', headers: { ...sbHeaders(), Prefer: 'return=minimal' }, body: JSON.stringify(entry) }); } catch {}
 }
-const loadHS = () => { try { return JSON.parse(localStorage.getItem(HS_KEY)) || []; } catch { return []; } };
+// Ergebnis: 'ok' | 'local' (Server nicht erreichbar / kein Ticket) | 'rejected' (Server hat abgelehnt)
+async function saveHSRemote(entry, st) {
+  if (!SUPABASE.url || !st.session) return 'local';
+  const c = st.cnt, body = { session: st.session, p_name: entry.name, coffee: c.coffee, enemies: c.enemies, choc: c.choc, boss_hits: c.boss, levels: c.levels, p_time: entry.time, p_win: entry.win };
+  try {
+    const r = await fetch(`${SUPABASE.url}/rest/v1/rpc/submit_score`, { method: 'POST', headers: sbHeaders(), body: JSON.stringify(body) });
+    if (r.ok) return 'ok';
+    console.warn('submit_score abgelehnt:', r.status, await r.text().catch(() => ''));
+    return r.status >= 500 ? 'local' : 'rejected';
+  } catch { return 'local'; }
+}
+const loadHS = () => { try { return JSON.parse(store.get(HS_KEY)) || []; } catch { return []; } };
 function saveHS(name) {
-  const entry = { name, score: state.score, time: Math.floor(state.time / 60), win: state.mode === 'win' };
+  const st = state, entry = { name, score: st.score, time: Math.max(1, Math.floor(st.time / 60)), win: st.mode === 'win' };
   const hs = loadHS(); hs.push(entry);
-  hs.sort((a, b) => b.score - a.score || a.time - b.time); localStorage.setItem(HS_KEY, JSON.stringify(hs.slice(0, 10)));
-  saveHSRemote(entry).then(refreshHS);
-  try { localStorage.setItem('superazubi_name', name); } catch {}
+  hs.sort((a, b) => b.score - a.score || a.time - b.time); store.set(HS_KEY, JSON.stringify(hs.slice(0, 10)));
+  store.set('superazubi_name', name);
+  st.saveStatus = 'saving';
+  saveHSRemote(entry, st).then(res => { st.saveStatus = res; return refreshHS(); });
 }
 const nameForm = document.getElementById('nameform'), nameInput = document.getElementById('name');
+// Name auf die Server-Regel bringen (A-Z, Ä Ö Ü, 0-9, Leerzeichen, _ . -): Akzente weg (É→E), alles andere raus
+const normName = s => s.normalize('NFC').toUpperCase().replace(/[^ÄÖÜ]/g, c => c.normalize('NFD').replace(/[\u0300-\u036f]/g, '')).replace(/[^A-ZÄÖÜ0-9 _.\-]/g, '');
 function askName() {
-  if (state.practice) return; nameInput.value = localStorage.getItem('superazubi_name') || ''; nameForm.hidden = false; setTimeout(() => nameInput.focus(), 50); }
-nameForm.addEventListener('submit', e => { e.preventDefault(); if (state.saved) return; const n = nameInput.value.trim().toUpperCase().slice(0, 12) || '???'; saveHS(n); nameForm.hidden = true; state.saved = true; });
+  if (state.practice) return; nameInput.value = normName(store.get('superazubi_name') || ''); nameForm.hidden = false; setTimeout(() => nameInput.focus(), 50); }
+nameForm.addEventListener('submit', e => { e.preventDefault(); if (state.saved) return; const n = normName(nameInput.value).slice(0, 12).trim() || 'AZUBI'; saveHS(n); nameForm.hidden = true; state.saved = true; });
+nameInput.addEventListener('input', () => { const v = normName(nameInput.value); if (v !== nameInput.value) nameInput.value = v; }); // zeigt sofort, was erlaubt ist
 nameInput.addEventListener('keydown', e => e.stopPropagation()); // Tasten nicht ans Spiel durchreichen
 const fmtTime = f => { const sec = Math.floor(f / 60); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
 function puff(x, y, col, n = 6) { for (let i = 0; i < n; i++) particles.push({ x, y, vx: (Math.random() - .5) * 2, vy: -Math.random() * 2, t: 30, col }); }
@@ -508,21 +537,23 @@ function update() {
   if (state.msgT > 0) state.msgT--;
   if (state.shake > 0) state.shake--;
   if (state.confuseCd > 0) state.confuseCd--;
+  if (state.escT > 0) state.escT--;
   state.time++;
 
   // Spieler
+  const frozen = player.powerT > 0 || player.beamT > 0; // Schrei/Kamehameha: Azubi steht still (kein Laufen, kein Springen)
   const spd = player.superT > 0 ? SPEED * 1.8 : SPEED;
-  player.vx = (keys.left ? -spd : 0) + (keys.right ? spd : 0);
-  if (player.inv > 100) player.vx = -player.dir * 1.5; // Rückstoß nach Treffer
+  player.vx = frozen ? 0 : (keys.left ? -spd : 0) + (keys.right ? spd : 0);
+  if (player.inv > 100 && !frozen) player.vx = -player.dir * 1.5; // Rückstoß nach Treffer
   else if (player.vx) player.dir = Math.sign(player.vx);
-  if (jumpPressed && player.ground) { player.vy = player.superT > 0 ? JUMP * 1.35 : JUMP; SFX.jump(); }
+  if (jumpPressed && player.ground && !frozen) { player.vy = player.superT > 0 ? JUMP * 1.35 : JUMP; SFX.jump(); }
   if (!keys.jump && player.vy < -2) player.vy = -2; // kurzer Sprung bei frühem Loslassen
   jumpPressed = false;
   moveBody(player);
   if (player.inv > 0) player.inv--;
   if (player.bubbleT > 0) player.bubbleT--;
   if (player.beamCd > 0) player.beamCd--;
-  if (player.powerT > 0) { player.powerT--; player.vx = 0; player.idleT = 0; state.shake = Math.max(state.shake, 2); } // Aufladen: bleibt stehen
+  if (player.powerT > 0) { player.powerT--; player.idleT = 0; state.shake = Math.max(state.shake, 2); } // Aufladen: bleibt stehen
   if (player.superT > 0) { // Verwandlung: Aura-Funken, Ende kündigt sich durch Flackern an
     player.superT--; player.inv = Math.max(player.inv, 2);
     if (state.t % 3 === 0) particles.push({ x: player.x + 2 + Math.random() * 10, y: player.y + 4 + Math.random() * 30, vx: (Math.random() - .5) * 0.6, vy: -1 - Math.random(), t: 14, col: Math.random() < .7 ? '#f8e060' : '#fff8c0' });
@@ -530,7 +561,7 @@ function update() {
     if (player.superT === 120) [400, 330, 260].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.05), i * 150));
   }
   if (player.beamT) { // 1-40 laden, 41-75 feuern
-    player.beamT++; player.vx = 0; player.idleT = 0;
+    player.beamT++; player.idleT = 0;
     if (player.beamT === 47) fireBeam();
     if (player.beamT > 80) { player.beamT = 0; player.beamHit = false; }
   }
@@ -557,7 +588,7 @@ function update() {
   for (const en of enemies) en.t === 'g' ? updateGuest(en) : updateEnemy(en, T()[LV.lines]);
 
   // Boss-Trigger
-  if (LV.bossX && !state.bossActive && !state.bossDone && player.x > (BOSS_X - 4) * TILE) {
+  if (LV.bossX && !state.bossActive && !state.bossDone && player.x > (BOSS_X - 1) * TILE) { // erst hinter der Absperrung: kein Versetzen des Spielers
     state.bossActive = true; state.msgT = 200; SFX.ring(); boss.callT = 60;
   }
   if (state.bossActive) updateBoss();
@@ -568,6 +599,7 @@ function update() {
   });
   particles = particles.filter(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.1; return --p.t > 0; });
 
+  if (state.mode !== 'play') return; // im selben Frame gestorben: kein Levelende mehr
   if (state.bossDone && player.x > EXIT_X * TILE) {
     state.t = 0; startPressed = false; SFX.win();
     if (state.level + 1 < LEVELS.length) { state.mode = 'next'; state.score += 1000; state.cnt.levels = state.level + 1; }
@@ -576,7 +608,8 @@ function update() {
 
   // Kamera – im Bosskampf fixiert
   const lock = (BOSS_X - 2) * TILE;
-  state.cam = state.bossActive ? lock : Math.max(0, Math.min(player.x - W / 2 + 8, LEVEL_W * TILE - W));
+  const camTarget = state.bossActive ? lock : Math.max(0, Math.min(player.x - W / 2 + 8, LEVEL_W * TILE - W));
+  state.cam += (camTarget - state.cam) * 0.25; if (Math.abs(camTarget - state.cam) < 0.3) state.cam = camTarget; // weich nachführen (Arena-Start ohne Kamerasprung)
 }
 // Statist: steht am Platz, schaut zufällig links/rechts, sagt ab und zu was. Keine Interaktion.
 function updateGuest(en) {
@@ -761,6 +794,10 @@ function text(s, x, y, size = 8, col = '#fff', align = 'center') {
   ctx.fillStyle = '#000'; ctx.fillText(s, x + 1, y + 1); ctx.fillStyle = col; ctx.fillText(s, x, y); ctx.textAlign = 'left';
 }
 
+function drawSaveStatus(y) {
+  const k = state.practice ? 'noRank' : { ok: 'saved', local: 'savedLocal', rejected: 'rejected', saving: 'saving' }[state.saveStatus];
+  if (k) text(T()[k], W / 2, y, 6, k === 'saved' ? '#80f080' : k === 'noRank' || k === 'saving' ? '#ccc' : '#f8e060');
+}
 function drawHS(x, y, n = 5) {
   const hs = (hsCache || loadHS()).slice(0, n); if (!hs.length) return;
   R(x - 4, y - 9, 124, 8 + hs.length * 8, 'rgba(0,0,0,.55)'); text(T().best, x, y, 7, '#d8b040', 'left');
@@ -857,9 +894,10 @@ function render() {
   if (state.bossActive && boss.alive) { text(state.confuseCd > 0 ? '' : T().confuseHud, W / 2, 24, 7, state.t % 30 < 20 ? '#f8e060' : '#fff'); if (state.confuseCd > 0) R(W / 2 - 18, 21, 36 * (1 - state.confuseCd / 900), 2, '#f8e060');
     text(T().boss, W / 2, 9, 7, '#d8b040'); for (let i = 0; i < 5; i++) R(W / 2 - 24 + i * 10, 14, 8, 3, i < boss.hp ? '#e04040' : '#444'); }
   if (state.msgT > 0) { R(0, 60, W, 22, 'rgba(0,0,0,.6)'); text(state.bossActive ? T().bossHint : T()[LV.start], W / 2, 74, 8, '#fff'); }
-  if (state.mode === 'dead') { R(0, 0, W, H, 'rgba(0,0,0,.6)'); text(T().gameover, W / 2, 60, 16, '#f06060'); text(`${T().score} ${state.score}   ${T().time} ${fmtTime(state.time)}`, W / 2, 78, 8); if (!nameForm.hidden) text(T().enterName, W / 2, 96, 8, '#f8e060'); else { drawHS(W / 2 - 60, 100); if (state.t > 60) text(T().retry, W / 2, 168, 8); } }
+  if (state.escT > 0) { R(0, 100, W, 12, 'rgba(0,0,0,.65)'); text(T().escAgain, W / 2, 109, 7, '#f8e060'); }
+  if (state.mode === 'dead') { R(0, 0, W, H, 'rgba(0,0,0,.6)'); text(T().gameover, W / 2, 60, 16, '#f06060'); text(`${T().score} ${state.score}   ${T().time} ${fmtTime(state.time)}`, W / 2, 78, 8); if (!nameForm.hidden) text(T().enterName, W / 2, 96, 8, '#f8e060'); else { drawHS(W / 2 - 60, 100); drawSaveStatus(156); if (state.t > 60) text(T().retry, W / 2, 168, 8); } }
   if (state.mode === 'next') { R(0, 0, W, H, 'rgba(0,0,0,.7)'); text(T().nextLevel, W / 2, 76, 16, '#d8b040'); text(T().levels[state.level + 1], W / 2, 98, 9); }
-  if (state.mode === 'win') { R(0, 0, W, H, 'rgba(0,0,0,.6)'); text(T().win, W / 2, 50, 16, '#d8b040'); text(T().winsub, W / 2, 66, 8); text(`${T().time} ${fmtTime(state.time)}   ${T().timeBonus} +${state.bonus}`, W / 2, 80, 7); text(`${T().score} ${state.score}`, W / 2, 94, 8, '#f8e060'); if (!nameForm.hidden) text(T().enterName, W / 2, 110, 8, '#f8e060'); else { drawHS(W / 2 - 60, 108); if (state.t > 120) text(T().retry, W / 2, 168, 8); } }
+  if (state.mode === 'win') { R(0, 0, W, H, 'rgba(0,0,0,.6)'); text(T().win, W / 2, 50, 16, '#d8b040'); text(T().winsub, W / 2, 66, 8); text(`${T().time} ${fmtTime(state.time)}   ${T().timeBonus} +${state.bonus}`, W / 2, 80, 7); text(`${T().score} ${state.score}`, W / 2, 94, 8, '#f8e060'); if (!nameForm.hidden) text(T().enterName, W / 2, 110, 8, '#f8e060'); else { drawHS(W / 2 - 60, 108); drawSaveStatus(158); if (state.t > 120) text(T().retry, W / 2, 168, 8); } }
   ctx.restore();
 }
 
